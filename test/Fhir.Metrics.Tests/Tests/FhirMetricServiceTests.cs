@@ -37,10 +37,12 @@ public class FhirMetricServiceTests
     }
 
     [Theory]
-    [InlineData("1", "m", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "1", "", "http://unitsofmeasure.org")]
+    [InlineData("1", "m", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "1", "1", "http://unitsofmeasure.org")]
     [InlineData("1", "m2", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org")]
-    [InlineData("1", "[in_i]", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "0.025400", "", "http://unitsofmeasure.org")]
-    [InlineData("6", "m", "http://unitsofmeasure.org", "2", "m", "http://unitsofmeasure.org", "3", "", "http://unitsofmeasure.org")]
+    [InlineData("1", "[in_i]", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "0.025400", "1", "http://unitsofmeasure.org")]
+    [InlineData("6", "m", "http://unitsofmeasure.org", "2", "m", "http://unitsofmeasure.org", "3", "1", "http://unitsofmeasure.org")]
+    [InlineData("6", "1", "http://unitsofmeasure.org", "2", "1", "http://unitsofmeasure.org", "3", "1", "http://unitsofmeasure.org")]
+    [InlineData("6", "g", "http://unitsofmeasure.org", "2", "{dose}", "http://unitsofmeasure.org", "3", "g", "http://unitsofmeasure.org")]
     public void MetricService_Divide_ShouldReturnCorrectDivision(string value1, string unit1, string codesystem1,
         string value2, string unit2, string codesystem2, string value3, string unit3, string codesystem3)
     {
@@ -279,5 +281,94 @@ public class FhirMetricServiceTests
         _service.TryAdd(quantity1, quantity2, out var result).Should().BeTrue();
         decimal.Parse(result!.Value.value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture)
             .Should().BeApproximately(decimal.Parse(expectedCanonicalValue, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture), 0.000001m);
+    }
+
+    [Theory]
+    [InlineData("1", "1", "1")]
+    [InlineData("1", "{score}", "1")]
+    [InlineData("1", "%", "0.0100")]
+    [InlineData("1", "[ppth]", "0.001000")]
+    [InlineData("1", "10*3", "1000")]
+    [InlineData("1", "[IU]", "1")]
+    [InlineData("1", "m/m", "1")]
+    [InlineData("1", "1/1", "1")]
+    [InlineData("1", "1.1", "1")]
+    [InlineData("1", "{a}.{b}", "1")]
+    public void MetricService_Canonicalize_WithoutDimension_ReturnsTheUnity(string value, string unit, string expectedValue)
+    {
+        _service.TryCanonicalize((value, unit, "http://unitsofmeasure.org"), out var canonical).Should().BeTrue();
+
+        canonical!.Value.value.Should().Be(expectedValue);
+        canonical.Value.unit.Should().Be("1");
+    }
+
+    [Theory]
+    [InlineData("{beats}/min", "s-1")]
+    [InlineData("1/min", "s-1")]
+    [InlineData("/min", "s-1")]
+    [InlineData("mg/{dose}", "g")]
+    [InlineData("mg/1", "g")]
+    [InlineData("kg/m2.1", "g.m-2")]
+    [InlineData("%/s", "s-1")]
+    public void MetricService_Canonicalize_UnityBesideOtherUnits_LeavesTheUnityOut(string unit, string expectedUnit)
+    {
+        _service.TryCanonicalize(("1", unit, "http://unitsofmeasure.org"), out var canonical).Should().BeTrue();
+
+        canonical!.Value.unit.Should().Be(expectedUnit);
+    }
+
+    [Theory]
+    [InlineData("2", "1", "3", "1", "6")]
+    [InlineData("2", "{a}", "3", "{b}", "6")]
+    [InlineData("50", "%", "2", "1", "1.00")]
+    public void MetricService_Multiply_WithoutDimension_ReturnsTheUnity(string value1, string unit1, string value2, string unit2, string expectedValue)
+    {
+        _service.TryMultiply((value1, unit1, "http://unitsofmeasure.org"), (value2, unit2, "http://unitsofmeasure.org"), out var result).Should().BeTrue();
+
+        result!.Value.value.Should().Be(expectedValue);
+        result.Value.unit.Should().Be("1");
+    }
+
+    [Theory]
+    [InlineData("1", "1", "50", "%", "1.50")]
+    [InlineData("1", "{score}", "1", "[ppth]", "1.001")]
+    [InlineData("60", "{beats}/min", "60", "/min", "2")]
+    [InlineData("1", "mg/{dose}", "1", "mg", "0.002")]
+    public void MetricService_Add_DimensionlessWrittenDifferently_ReturnsSum(string value1, string unit1, string value2, string unit2, string expectedCanonicalValue)
+    {
+        var quantity1 = (value1, unit1, "http://unitsofmeasure.org");
+        var quantity2 = (value2, unit2, "http://unitsofmeasure.org");
+
+        _service.TryAdd(quantity1, quantity2, out var result).Should().BeTrue();
+        decimal.Parse(result!.Value.value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture)
+            .Should().BeApproximately(decimal.Parse(expectedCanonicalValue, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture), 0.000001m);
+    }
+
+    [Theory]
+    [InlineData("1", "1", "%", "100")]
+    [InlineData("50", "%", "1", "0.50")]
+    [InlineData("2", "{score}", "[ppth]", "2000")]
+    [InlineData("60", "{beats}/min", "/min", "60")]
+    public void MetricService_ConvertTo_DimensionlessWrittenDifferently_Converts(string value, string unit, string targetUnit, string expectedValue)
+    {
+        _service.TryConvertTo((value, unit, "http://unitsofmeasure.org"), targetUnit, out var converted).Should().BeTrue();
+
+        decimal.Parse(converted!.Value.value, System.Globalization.CultureInfo.InvariantCulture)
+            .Should().BeApproximately(decimal.Parse(expectedValue, System.Globalization.CultureInfo.InvariantCulture), 0.000001m);
+        converted.Value.unit.Should().Be(targetUnit);
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("{score}")]
+    [InlineData("%")]
+    public void MetricService_DimensionlessAgainstADimension_StillFails(string unit)
+    {
+        var dimensionless = ("5", unit, "http://unitsofmeasure.org");
+        var pressure = ("5", "mm[Hg]", "http://unitsofmeasure.org");
+
+        _service.TryAdd(dimensionless, pressure, out _).Should().BeFalse();
+        _service.TrySubtract(dimensionless, pressure, out _).Should().BeFalse();
+        _service.TryConvertTo(dimensionless, "mm[Hg]", out _).Should().BeFalse();
     }
 }

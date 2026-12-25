@@ -85,6 +85,48 @@ namespace Fhir.Metrics.Tests
             Assert.DoesNotContain(system.Metric("m3"), metrics);
         }
 
+        [Theory]
+        [InlineData("1", "m/m")]
+        [InlineData("1", "1.1")]
+        [InlineData("{score}", "1/1")]
+        [InlineData("{beats}/min", "/min")]
+        [InlineData("mg/{dose}", "mg")]
+        public void Equals_OfMetricsThatDifferOnlyInTheUnity_IsTrue(string first, string second)
+        {
+            Metric a = system.Metric(first);
+            Metric b = system.Metric(second);
+
+            Assert.Equal(a, b);
+            Assert.Equal(a.GetHashCode(), b.GetHashCode());
+            Assert.Equal(a.Reduced().Symbols, b.Reduced().Symbols);
+        }
+
+        [Theory]
+        [InlineData("1", true)]
+        [InlineData("{score}", true)]
+        [InlineData("1.1", true)]
+        [InlineData("m/m", true)]
+        [InlineData("{beats}/min", false)]
+        [InlineData("m", false)]
+        public void IsDimless_IsTrueForTheUnityAndAxesThatCancelOut(string expression, bool expected)
+        {
+            Assert.Equal(expected, system.Metric(expression).IsDimless);
+            Assert.Equal(expected, system.Quantity("1", expression).IsDimless);
+        }
+
+        [Theory]
+        [InlineData("1", "1")]
+        [InlineData("1.1", "1")]
+        [InlineData("m/m", "1")]
+        [InlineData("{a}.{b}/s", "s-1")]
+        public void Reduced_WithoutDimension_IsWrittenAsTheUnity(string expression, string expected)
+        {
+            Metric reduced = system.Metric(expression).Reduced();
+
+            Assert.Equal(expected, reduced.Symbols);
+            Assert.Equal(expected, reduced.ToString());
+        }
+
         [Fact]
         public void Algebra()
         {
@@ -123,11 +165,11 @@ namespace Fhir.Metrics.Tests
 
             metric = system.Metric("mL/min/{1.73_m2}");
             Assert.Equal(3, metric.Axes.Count);
-            Assert.Equal("mL.min-1.1-1", metric.Symbols);
+            Assert.Equal("mL.min-1", metric.Symbols);
 
             metric = system.Metric("10*3.{RBC}");
             Assert.Equal(2, metric.Axes.Count);
-            Assert.Equal("10*3.1", metric.Symbols);
+            Assert.Equal("10*3", metric.Symbols);
 
             metric = system.Metric("ml{total}");
             Assert.Single(metric.Axes);
@@ -135,11 +177,11 @@ namespace Fhir.Metrics.Tests
             
             metric = system.Metric("{reads}/{base}");
             Assert.Equal(2, metric.Axes.Count);
-            Assert.Equal("1.1-1", metric.Symbols);
+            Assert.Equal("1", metric.Symbols);
 
             metric = system.Metric("kg/{1}/ml");
             Assert.Equal(3, metric.Axes.Count);
-            Assert.Equal("kg.1-1.ml-1", metric.Symbols);
+            Assert.Equal("kg.ml-1", metric.Symbols);
         }
 
         [Fact]
