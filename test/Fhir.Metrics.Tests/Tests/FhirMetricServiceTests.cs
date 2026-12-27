@@ -11,8 +11,8 @@ public class FhirMetricServiceTests
     [Theory]
     [InlineData("1", "m", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org")]
     [InlineData("1", "km", "http://unitsofmeasure.org", "1000", "m", "http://unitsofmeasure.org")]
-    [InlineData("1", "[in_i]", "http://unitsofmeasure.org", "0.025400", "m", "http://unitsofmeasure.org")]
-    [InlineData("-80", "cm", "http://unitsofmeasure.org", "-0.800", "m", "http://unitsofmeasure.org")]
+    [InlineData("1", "[in_i]", "http://unitsofmeasure.org", "0.0254", "m", "http://unitsofmeasure.org")]
+    [InlineData("-80", "cm", "http://unitsofmeasure.org", "-0.8", "m", "http://unitsofmeasure.org")]
     public void MetricService_CanonicalReduction_ShouldReturnCorrectReduction(string value1, string unit1, string codesystem1,
         string value2, string unit2, string codesystem2)
     {
@@ -39,7 +39,7 @@ public class FhirMetricServiceTests
     [Theory]
     [InlineData("1", "m", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "1", "", "http://unitsofmeasure.org")]
     [InlineData("1", "m2", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org")]
-    [InlineData("1", "[in_i]", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "0.025400", "", "http://unitsofmeasure.org")]
+    [InlineData("1", "[in_i]", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "0.0254", "", "http://unitsofmeasure.org")]
     [InlineData("6", "m", "http://unitsofmeasure.org", "2", "m", "http://unitsofmeasure.org", "3", "", "http://unitsofmeasure.org")]
     public void MetricService_Divide_ShouldReturnCorrectDivision(string value1, string unit1, string codesystem1,
         string value2, string unit2, string codesystem2, string value3, string unit3, string codesystem3)
@@ -69,7 +69,7 @@ public class FhirMetricServiceTests
     [Theory]
     [InlineData("1", "m", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "1", "m2", "http://unitsofmeasure.org")]
     [InlineData("1", "m2", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "1", "m3", "http://unitsofmeasure.org")]
-    [InlineData("1", "[in_i]", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "0.025400", "m2", "http://unitsofmeasure.org")]
+    [InlineData("1", "[in_i]", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "0.0254", "m2", "http://unitsofmeasure.org")]
     [InlineData("1000", "m", "http://unitsofmeasure.org", "1", "km", "http://unitsofmeasure.org", "1000000", "m2", "http://unitsofmeasure.org")]
     public void MetricService_Multiply_ShouldReturnCorrectMultiplication(string value1, string unit1, string codesystem1,
         string value2, string unit2, string codesystem2, string value3, string unit3, string codesystem3)
@@ -159,6 +159,40 @@ public class FhirMetricServiceTests
             .Should().BeApproximately(decimal.Parse(expectedValue, System.Globalization.CultureInfo.InvariantCulture), 0.000001m);
         converted.Value.unit.Should().Be(targetUnit);
         converted.Value.codesystem.Should().Be(codesystem);
+    }
+
+    [Theory]
+    [InlineData("1", "a", "mo", "12")]
+    [InlineData("3", "a", "mo", "36")]
+    [InlineData("1", "mo", "d", "30.4375")]
+    [InlineData("1", "/min", "/h", "60")]
+    [InlineData("7", "/d", "/wk", "49")]
+    [InlineData("3", "km/h", "m/h", "3000")]
+    [InlineData("1", "m/s", "km/h", "3.6")]
+    [InlineData("7", "mL/min/m2", "L/h/m2", "0.42")]
+    [InlineData("98.6", "[in_i]", "cm", "250.444")]
+    [InlineData("1", "m3", "L", "1000")]
+    [InlineData("0", "/min", "/h", "0")]
+    [InlineData("123456789.123456789", "kg", "g", "123456789123.456789")]
+    public void MetricService_ConvertTo_ShouldBeExact(string value, string unit, string targetUnit, string expectedValue)
+    {
+        _ = _service.TryConvertTo((value, unit, "http://unitsofmeasure.org"), targetUnit, out var converted);
+
+        converted.Should().NotBeNull();
+        decimal.Parse(converted!.Value.value, System.Globalization.CultureInfo.InvariantCulture)
+            .Should().Be(decimal.Parse(expectedValue, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData("1", "[h]", "0.00000000000000000000662607550")] // lost all but 5 digits when powers were doubles
+    [InlineData("1", "b", "0.0000000000000000000000000001")]    // was 0
+    public void MetricService_CanonicalReduction_ShouldKeepSmallValues(string value, string unit, string expectedValue)
+    {
+        _ = _service.TryCanonicalize((value, unit, "http://unitsofmeasure.org"), out var canonical);
+
+        canonical.Should().NotBeNull();
+        decimal.Parse(canonical!.Value.value, System.Globalization.CultureInfo.InvariantCulture)
+            .Should().Be(decimal.Parse(expectedValue, System.Globalization.CultureInfo.InvariantCulture));
     }
 
     [Fact]

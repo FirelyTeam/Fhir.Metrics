@@ -190,7 +190,7 @@ namespace Fhir.Metrics
         {
             Exponential result;
             result.Significand = a.Significand * b.Significand;
-            result.Exponent = a.Exponent + b.Exponent;
+            result.Exponent = checked(a.Exponent + b.Exponent); // Power() can get here with very large exponents
 
             result.Error = factorError(result.Significand, a, b);
 
@@ -410,13 +410,22 @@ namespace Fhir.Metrics
 
         }
 
+        /// <summary>
+        /// Raises a value to an integer power.
+        /// </summary>
+        /// <remarks>This multiplies decimals, as calculating with doubles would leave noise after about 15 digits.</remarks>
         public static Exponential Power(Exponential value, int power)
         {
-            double f = Math.Pow(value.ValueToFloat(), power);
-            double e = (value.Error != 0) ? Math.Pow(value.ErrorToFloat(), power) : 0;
+            Exponential result = One;
 
-            return new Exponential((decimal)f, 0, (decimal)e);
+            // By squaring, since a unit with a very large exponent can come from user input.
+            for (long n = Math.Abs((long)power); n > 0; n /= 2)
+            {
+                if (n % 2 == 1) result = Multiply(result, value);
+                if (n > 1) value = Multiply(value, value);
+            }
 
+            return power < 0 ? Divide(One, result) : result;
         }
 
         /// <summary>

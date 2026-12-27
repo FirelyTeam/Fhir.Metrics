@@ -222,5 +222,28 @@ namespace UnitsSystemTests
             s = value.ToString();
             Assert.Equal("[4.0±0.004]e0", s);
         }
+
+        [Fact]
+        public void PowerThatIsTooLargeThrows()
+        {
+            Assert.Throws<System.OverflowException>(() => Exponential.Power(Exponential.Exact("1e24"), 999999999));
+        }
+
+        [Theory]
+        [InlineData("1.2", 0, "1")]
+        [InlineData("1.2", 1, "1.2")]
+        [InlineData("1.2", 2, "1.44")]
+        [InlineData("60", -1, "0.0166666666666666666666666667")]
+        [InlineData("-2", 3, "-8")]
+        [InlineData("3", 13, "1594323")]
+        [InlineData("1", int.MinValue, "1")]
+        [InlineData("1e-9", 3, "0.000000000000000000000000001")]
+        public void PowerIsExact(string value, int power, string expected)
+        {
+            var result = Exponential.Power(Exponential.Exact(value), power);
+
+            Assert.Equal(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), result.ToDecimal());
+            Assert.Equal(0, result.Error);
+        }
     }
 }

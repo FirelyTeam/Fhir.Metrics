@@ -54,7 +54,7 @@ namespace Fhir.Metrics.Tests
             q = system.Quantity(3, "/a"); 
             qc = system.Canonical(q);
             string s = qc.LeftSearchableString();
-            Assert.Equal("s-1E-8x9.516436344219736296402018867", s);
+            Assert.Equal("s-1E-8x9.516436344219785171118179160", s);
 
             // This creates a quantity with a value of 9.5 and an error of 1.5
             // It was leading to an ArrayOutOfBoundsException when calculating SignificandText
