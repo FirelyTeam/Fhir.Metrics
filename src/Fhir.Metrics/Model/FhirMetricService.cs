@@ -85,7 +85,7 @@ public class FhirMetricService : IMetricService
 
     // Factors like 1/60 (for /min) have no exact decimal value, which leaves noise in the last of the 28 digits of a
     // conversion: 1 /min would be 59.999999999999999999999999990 /h. The significand has one digit before the decimal point.
-    private const int CONVERSION_DECIMALS = 24;
+    private const int CONVERSION_DECIMALS = 26;
 
     /// <inheritdoc />
     public bool TryConvertTo((string value, string unit, string codesystem) quantity, string targetUnit, out (string value, string unit, string codesystem)? converted)
@@ -103,7 +103,8 @@ public class FhirMetricService : IMetricService
 
             Exponential convertedValue = Exponential.Divide(src.Value, targetBase.Value);
             convertedValue.Significand = Math.Round(convertedValue.Significand, CONVERSION_DECIMALS);
-            converted = (convertedValue.ToDecimal().ToString(CultureInfo.InvariantCulture), targetUnit, quantity.codesystem);
+            decimal value = convertedValue.ToDecimal() / 1.0000000000000000000000000000m; // removes trailing zeroes
+            converted = (value.ToString(CultureInfo.InvariantCulture), targetUnit, quantity.codesystem);
             return true;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidCastException)

@@ -208,7 +208,7 @@ namespace Fhir.Metrics
         {
             Exponential result;
             result.Significand = a.Significand / b.Significand;
-            result.Exponent = a.Exponent - b.Exponent;
+            result.Exponent = checked(a.Exponent - b.Exponent);
             if (a.Significand == 0)
             {
                 result.Error = a.Error / b.Significand;

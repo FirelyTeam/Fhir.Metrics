@@ -174,13 +174,13 @@ public class FhirMetricServiceTests
     [InlineData("1", "m3", "L", "1000")]
     [InlineData("0", "/min", "/h", "0")]
     [InlineData("123456789.123456789", "kg", "g", "123456789123.456789")]
+    [InlineData("1.23456789012345678901234567", "m", "cm", "123.456789012345678901234567")]
     public void MetricService_ConvertTo_ShouldBeExact(string value, string unit, string targetUnit, string expectedValue)
     {
         _ = _service.TryConvertTo((value, unit, "http://unitsofmeasure.org"), targetUnit, out var converted);
 
         converted.Should().NotBeNull();
-        decimal.Parse(converted!.Value.value, System.Globalization.CultureInfo.InvariantCulture)
-            .Should().Be(decimal.Parse(expectedValue, System.Globalization.CultureInfo.InvariantCulture));
+        converted!.Value.value.Should().Be(expectedValue);
     }
 
     [Theory]
