@@ -52,7 +52,7 @@ namespace Fhir.Metrics
     {
 
         public readonly static Regex TokenPattern = new Regex(@"(((?<m>[\.\/])?(?<m>[^\.\/]+))*)?", RegexOptions.Compiled);
-        public readonly static Regex ValidAnnotationsPattern = new Regex(@"{[^{}]+}(?=$|\/|\.)", RegexOptions.Compiled);
+        public readonly static Regex ValidAnnotationsPattern = new Regex(@"{[^{}]+}(?=$|\/|\.|\))", RegexOptions.Compiled);
         public readonly static Regex InvalidAnnotationsPattern = new Regex(@"{[^{}]+}", RegexOptions.Compiled); // Matches any annotation that is not followed by a operator or marks the end of a unit symbol
         public readonly static Regex ContainsWhitespace = new Regex(@"\s", RegexOptions.Compiled);
 
@@ -65,11 +65,46 @@ namespace Fhir.Metrics
             if (annotationMatches.Count > 0)
                 expression = CanonicalizeAnnotations(annotationMatches, expression);
 
-            var tokenMatch = TokenPattern.Match(expression);
-            if (!tokenMatch.Success || InvalidAnnotationsPattern.IsMatch(expression))
+            if (InvalidAnnotationsPattern.IsMatch(expression))
                 throw new ArgumentException($"Invalid metric expression \"{expression}\"");
 
-            return tokenMatch.Captures("m").ToList();
+            return Split(expression);
+        }
+
+        /// <summary>
+        /// Splits an expression into its operators, parentheses and the texts between them. Square brackets belong to
+        /// a unit symbol, so an operator inside them, as in <c>B[10.nV]</c>, does not split.
+        /// </summary>
+        private static List<string> Split(string expression)
+        {
+            var tokens = new List<string>();
+            int start = 0;
+            bool inSquareBrackets = false;
+
+            for (int i = 0; i < expression.Length; i++)
+            {
+                char c = expression[i];
+                if (c == '[')
+                {
+                    inSquareBrackets = true;
+                }
+                else if (c == ']')
+                {
+                    inSquareBrackets = false;
+                }
+                else if (!inSquareBrackets && (c == '.' || c == '/' || c == '(' || c == ')'))
+                {
+                    if (i > start)
+                        tokens.Add(expression.Substring(start, i - start));
+                    tokens.Add(c.ToString());
+                    start = i + 1;
+                }
+            }
+
+            if (expression.Length > start)
+                tokens.Add(expression.Substring(start));
+
+            return tokens;
         }
 
         private static string CanonicalizeAnnotations(MatchCollection matches, string expression)
@@ -82,7 +117,7 @@ namespace Fhir.Metrics
                 {
                     replaceWithUnitySymbol(match.Index, match.Length); // No need to account for offset, this case is only executed for the first iteration
                 }
-                else if (expression[match.Index - 1].Equals('/') || expression[match.Index - 1].Equals('.')) // Annotation is part of a multiplication or division, e.g. "/{count}" or "10*3.{RBC}"
+                else if (expression[match.Index - 1].Equals('/') || expression[match.Index - 1].Equals('.') || expression[match.Index - 1].Equals('(')) // Annotation is part of a multiplication or division, e.g. "/{count}" or "10*3.{RBC}", or starts a nested term, e.g. "/({count}.h)"
                 {
                     replaceWithUnitySymbol(match.Index - offset, match.Length);
                 }
@@ -128,32 +163,85 @@ namespace Fhir.Metrics
                 exponent = Convert.ToInt16(match.Value);
 
                 expression = expression.Remove(expression.Length - exp.Length, exp.Length);
+
+                // A number cannot carry an exponent: "10+3" is neither the number 10 nor the unit "10*3".
+                if (char.IsDigit(expression[expression.Length - 1]))
+                    throw new ArgumentException($"Invalid metric expression \"{expression}{exp}\"");
             }
             return new Unary(exponent, expression);
         }
        
-        static IEnumerable<Unary> ParseTokens(IEnumerable<string> tokens)
+        /// <summary>
+        /// Reads the tokens of a term: components joined by a multiplication '.' or a division '/', where a component
+        /// is a unit, a number or a term in parentheses. A division applies to the one component that follows it, so
+        /// <c>a/b.c</c> is <c>a.b-1.c</c> and <c>a/(b.c)</c> is <c>a.b-1.c-1</c>.
+        /// </summary>
+        static List<Unary> ParseTokens(List<string> tokens, string expression)
         {
+            var unaries = new List<Unary>();
+            if (tokens.Count == 0)
+                return unaries;
 
-            int exponent = 1;
-            foreach(string token in tokens)
+            int position = 0;
+            parseTerm(1);
+            if (position != tokens.Count)
+                throw invalid();
+
+            return unaries;
+
+            void parseTerm(int sign)
             {
-                if (IsOperator(token))
+                int exponent = sign;
+                if (next() == "/")
                 {
-                    exponent = OperatorExponent(token);
+                    position++;
+                    exponent = -sign;
+                }
+
+                while (true)
+                {
+                    parseComponent(exponent);
+
+                    string token = next();
+                    if (token == null || !IsOperator(token))
+                        return;
+
+                    position++;
+                    exponent = sign * OperatorExponent(token);
+                }
+            }
+
+            void parseComponent(int exponent)
+            {
+                string token = next();
+                if (token == null || token == ")" || IsOperator(token))
+                    throw invalid();
+
+                position++;
+                if (token == "(")
+                {
+                    parseTerm(exponent);
+                    if (next() != ")")
+                        throw invalid();
+
+                    position++;
                 }
                 else
                 {
                     Unary u = ParseUnaryExponent(token);
                     u.Exponent *= exponent;
-                    yield return u;
+                    unaries.Add(u);
                 }
             }
+
+            string next() => position < tokens.Count ? tokens[position] : null;
+
+            ArgumentException invalid() => new ArgumentException($"Invalid metric expression \"{expression}\"");
         }
 
         public static IEnumerable<Unary> ToUnaryTokens(string expression)
         {
-            return ParseTokens(Tokenize(expression));
+            return ParseTokens(Tokenize(expression), expression);
         }
         
         public static IEnumerable<Unary> Numerics(this IEnumerable<Unary> tokens)
