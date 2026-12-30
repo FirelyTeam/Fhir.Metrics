@@ -9,6 +9,9 @@ public class FhirMetricService : IMetricService
     private static readonly Lazy<SystemOfUnits> _system = new(() => UCUM.Load());
     
     public static readonly Lazy<FhirMetricService> Instance = new(() => new FhirMetricService());
+
+    // A conversion rounds in the last digits of a value, so TryCompare takes two values as equal when they agree this far.
+    private const int ComparedSignificantDigits = 12;
     
     /// <inheritdoc />
     public bool TryCanonicalize((string value, string unit, string codesystem) quantity, out (string value, string unit, string codesystem)? canonical)
@@ -68,7 +71,9 @@ public class FhirMetricService : IMetricService
 
     /// <inheritdoc />
     /// <remarks>
-    /// Compares the two values after conversion to the same unit, without an error margin: 1 kg is greater than 999 g.
+    /// Compares the two values after conversion to the same unit. The error margin of a value takes no part in it:
+    /// 1 kg is greater than 999 g. Two values that differ by at most one part in 10^12 are equal, since a conversion
+    /// can round: 60 /min is equal to 1 Hz.
     /// </remarks>
     public bool TryCompare((string value, string unit, string codesystem) quantity1, (string value, string unit, string codesystem) quantity2, out int? result)
     {
@@ -83,7 +88,7 @@ public class FhirMetricService : IMetricService
                 return false;
             }
 
-            result = Exponential.Compare(q1.Value, q2.Value);
+            result = Exponential.Compare(q1.Value, q2.Value, ComparedSignificantDigits);
             return true;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidCastException)

@@ -250,5 +250,22 @@ namespace UnitsSystemTests
 
             Assert.Equal(-1, Exponential.Compare(wide, narrow));
         }
+
+        [Theory]
+        [InlineData("1.0000000000000002", "1", 0)]
+        [InlineData("9.9999999999999998e-1", "1", 0)]
+        [InlineData("-9.9999999999999998e2", "-1e3", 0)]
+        [InlineData("6.6666666666666693e-9", "6.6666666666666699e-9", 0)]
+        [InlineData("1.000000001", "1", 1)]
+        [InlineData("9.99999999e-1", "1", -1)]
+        [InlineData("-1.000000001", "-1", -1)]
+        [InlineData("1e-20", "0", 1)]
+        [InlineData("1e-20", "-1e-20", 1)]
+        [InlineData("1e-9", "2e-9", -1)]
+        public void Compare_WithSignificantDigits_TakesValuesThatAgreeThatFarAsEqual(string a, string b, int expected)
+        {
+            Assert.Equal(expected, Exponential.Compare(Exponential.Exact(a), Exponential.Exact(b), 12));
+            Assert.Equal(-expected, Exponential.Compare(Exponential.Exact(b), Exponential.Exact(a), 12));
+        }
     }
 }

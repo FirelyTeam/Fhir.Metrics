@@ -141,6 +141,17 @@ public class FhirMetricServiceTests
     [InlineData("2", "mL/h", "40", "mL/d", 1)]
     [InlineData("90", "mg/kg/d", "2", "mg/kg/h", 1)]
     [InlineData("0.0000000028935185185185185185", "g.s-1", "0.125", "mg/d", 1)]
+    [InlineData("60", "/min", "1", "Hz", 0)]
+    [InlineData("1", "Hz", "60", "/min", 0)]
+    [InlineData("1", "mmol/mmol", "100", "%", 0)]
+    [InlineData("1", "umol/mol", "1", "[ppm]", 0)]
+    [InlineData("24", "ug/h", "0.576", "mg/d", 0)]
+    [InlineData("90", "mg/kg/d", "3.75", "mg/kg/h", 0)]
+    [InlineData("1", "L/min", "60", "L/h", 0)]
+    [InlineData("1", "a", "12", "mo", 0)]
+    [InlineData("1", "g", "1000.000001", "mg", -1)]
+    [InlineData("1000.000001", "mg", "1", "g", 1)]
+    [InlineData("60.000001", "/min", "1", "Hz", 1)]
     public void MetricService_Compare_ComparesTheValuesInTheSameUnit(string value1, string unit1, string value2, string unit2, int expected)
     {
         const string ucum = "http://unitsofmeasure.org";

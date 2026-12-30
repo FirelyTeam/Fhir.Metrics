@@ -244,6 +244,29 @@ namespace Fhir.Metrics
             return signA * magnitude;
         }
 
+        /// <summary>
+        /// Compares the values of two exponentials, and takes two values as equal when they differ by at most
+        /// one part in 10 to the power of <paramref name="significantDigits"/>. The error margins take no part in it.
+        /// </summary>
+        /// <returns>-1 if <paramref name="a"/> is less than <paramref name="b"/>, 0 if they are equal, 1 if it is greater</returns>
+        public static int Compare(Exponential a, Exponential b, int significantDigits)
+        {
+            int order = Compare(a, b);
+            if (order == 0 || a.Significand == 0 || b.Significand == 0)
+                return order;
+
+            a.Normalize();
+            b.Normalize();
+            if (Math.Sign(a.Significand) != Math.Sign(b.Significand) || Math.Abs(a.Exponent - b.Exponent) > 1)
+                return order;
+
+            // Both are normalized, so a significand moved up by one exponent stays far inside the range of a decimal.
+            decimal left = Math.Abs(a.Exponent > b.Exponent ? a.Significand * 10 : a.Significand);
+            decimal right = Math.Abs(b.Exponent > a.Exponent ? b.Significand * 10 : b.Significand);
+            decimal tolerance = Shift(Math.Max(left, right), -significantDigits);
+            return Math.Abs(left - right) <= tolerance ? 0 : order;
+        }
+
         public static Exponential operator +(Exponential a, Exponential b)
         {
             return Exponential.Add(a, b);
