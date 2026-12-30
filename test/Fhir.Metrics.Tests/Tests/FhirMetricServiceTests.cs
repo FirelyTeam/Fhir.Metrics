@@ -184,7 +184,7 @@ public class FhirMetricServiceTests
     }
 
     [Theory]
-    [InlineData("1", "[h]", "0.00000000000000000000662607550")] // lost all but 5 digits when powers were doubles
+    [InlineData("1", "[e]", "0.0000000000000000001602176634")]  // lost all but 5 digits when powers were doubles
     [InlineData("1", "b", "0.0000000000000000000000000001")]    // was 0
     public void MetricService_CanonicalReduction_ShouldKeepSmallValues(string value, string unit, string expectedValue)
     {
