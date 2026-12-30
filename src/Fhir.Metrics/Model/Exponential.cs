@@ -223,6 +223,27 @@ namespace Fhir.Metrics
             return result;
         }
 
+        /// <summary>
+        /// Compares the values of two exponentials. The error margins take no part in it.
+        /// </summary>
+        /// <returns>-1 if <paramref name="a"/> is less than <paramref name="b"/>, 0 if they are equal, 1 if it is greater</returns>
+        public static int Compare(Exponential a, Exponential b)
+        {
+            a.Normalize();
+            b.Normalize();
+
+            int signA = Math.Sign(a.Significand);
+            int signB = Math.Sign(b.Significand);
+            if (signA != signB || signA == 0)
+                return signA.CompareTo(signB);
+
+            // Both are normalized and have the same sign, so the larger exponent has the larger magnitude.
+            int magnitude = a.Exponent != b.Exponent
+                ? a.Exponent.CompareTo(b.Exponent)
+                : Math.Abs(a.Significand).CompareTo(Math.Abs(b.Significand));
+            return signA * magnitude;
+        }
+
         public static Exponential operator +(Exponential a, Exponential b)
         {
             return Exponential.Add(a, b);

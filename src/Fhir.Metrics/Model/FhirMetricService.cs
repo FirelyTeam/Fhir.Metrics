@@ -67,13 +67,23 @@ public class FhirMetricService : IMetricService
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Compares the two values after conversion to the same unit, without an error margin: 1 kg is greater than 999 g.
+    /// </remarks>
     public bool TryCompare((string value, string unit, string codesystem) quantity1, (string value, string unit, string codesystem) quantity2, out int? result)
     {
         try
         {
-            string s1 = _system.Value.Conversions.Canonical(ToQuantity(quantity1)).LeftSearchableString();
-            string s2 = _system.Value.Conversions.Canonical(ToQuantity(quantity2)).LeftSearchableString();
-            result = String.Compare(s1, s2, StringComparison.Ordinal);
+            Quantity q1 = _system.Value.Conversions.Canonical(ToQuantity(quantity1));
+            Quantity q2 = _system.Value.Conversions.Canonical(ToQuantity(quantity2));
+
+            if (!Quantity.SameDimension(q1, q2))
+            {
+                result = null;
+                return false;
+            }
+
+            result = Exponential.Compare(q1.Value, q2.Value);
             return true;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidCastException)

@@ -121,6 +121,50 @@ public class FhirMetricServiceTests
         };
     }
     
+    [Theory]
+    [InlineData("1", "g", "1000", "mg", 0)]
+    [InlineData("1", "g", "1.0", "g", 0)]
+    [InlineData("1", "mg/dL", "10", "mg/L", 0)]
+    [InlineData("2000", "kcal", "8368", "kJ", 0)]
+    [InlineData("-5", "g", "-1", "g", -1)]
+    [InlineData("-1", "g", "-5", "g", 1)]
+    [InlineData("-1", "g", "1", "mg", -1)]
+    [InlineData("1", "mg", "-1", "g", 1)]
+    [InlineData("0", "g", "0.0", "mg", 0)]
+    [InlineData("0", "g", "1", "mg", -1)]
+    [InlineData("0", "g", "-1", "mg", 1)]
+    [InlineData("1", "kg", "999", "g", 1)]
+    [InlineData("1", "kg", "1001", "g", -1)]
+    [InlineData("9", "g", "10", "g", -1)]
+    [InlineData("0.25", "mg/d", "125", "ug/d", 1)]
+    [InlineData("5", "uL", "0.002", "mL", 1)]
+    [InlineData("2", "mL/h", "40", "mL/d", 1)]
+    [InlineData("90", "mg/kg/d", "2", "mg/kg/h", 1)]
+    [InlineData("0.0000000028935185185185185185", "g.s-1", "0.125", "mg/d", 1)]
+    public void MetricService_Compare_ComparesTheValuesInTheSameUnit(string value1, string unit1, string value2, string unit2, int expected)
+    {
+        const string ucum = "http://unitsofmeasure.org";
+
+        var compared = _service.TryCompare((value1, unit1, ucum), (value2, unit2, ucum), out var comparison);
+
+        compared.Should().BeTrue();
+        comparison.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("1", "g", "1", "mL")]
+    [InlineData("8", "mmol/L", "100", "mg/dL")]
+    [InlineData("1", "cm", "1", "cm2")]
+    public void MetricService_Compare_FailsForDifferentDimensions(string value1, string unit1, string value2, string unit2)
+    {
+        const string ucum = "http://unitsofmeasure.org";
+
+        var compared = _service.TryCompare((value1, unit1, ucum), (value2, unit2, ucum), out var comparison);
+
+        compared.Should().BeFalse();
+        comparison.Should().BeNull();
+    }
+
     [Fact]
     public void MetricService_Compare_ShouldReturnNullForInvalidInput()
     {

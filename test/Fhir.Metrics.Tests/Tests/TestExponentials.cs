@@ -222,5 +222,33 @@ namespace UnitsSystemTests
             s = value.ToString();
             Assert.Equal("[4.0±0.004]e0", s);
         }
+
+        [Theory]
+        [InlineData("1", "1.000", 0)]
+        [InlineData("1e3", "1000", 0)]
+        [InlineData("0", "0.00", 0)]
+        [InlineData("0", "1e-30", -1)]
+        [InlineData("0", "-1e-30", 1)]
+        [InlineData("9", "10", -1)]
+        [InlineData("2.5e3", "2.4e3", 1)]
+        [InlineData("2e-9", "1e-8", -1)]
+        [InlineData("-5", "-1", -1)]
+        [InlineData("-1e3", "-1e2", -1)]
+        [InlineData("-1", "1e-9", -1)]
+        [InlineData("1e-9", "-1e9", 1)]
+        public void Compare_ComparesTheValues(string a, string b, int expected)
+        {
+            Assert.Equal(expected, Exponential.Compare(new Exponential(a), new Exponential(b)));
+            Assert.Equal(-expected, Exponential.Compare(new Exponential(b), new Exponential(a)));
+        }
+
+        [Fact]
+        public void Compare_IgnoresTheErrorMargin()
+        {
+            var wide = new Exponential(1.0m, 0, 0.5m);
+            var narrow = new Exponential(1.2m, 0, 0.0005m);
+
+            Assert.Equal(-1, Exponential.Compare(wide, narrow));
+        }
     }
 }
