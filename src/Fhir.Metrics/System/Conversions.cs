@@ -65,6 +65,13 @@ namespace Fhir.Metrics
 
             foreach (Metric.Axis axis in quantity.Metric.Axes)
             {
+                if (axis.Unit is FactorUnit factor)
+                {
+                    value = factor.Apply(value, axis.Exponent);
+                    modified = true;
+                    continue;
+                }
+
                 Conversion conversion = Find(axis.Unit);
                 if (conversion != null)
                 {

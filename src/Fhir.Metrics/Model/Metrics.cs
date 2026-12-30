@@ -39,6 +39,10 @@ namespace Fhir.Metrics
 
             
             unit = FindUnit(expression);
+            if (unit == null && FactorUnit.TryParse(expression, out FactorUnit factor))
+            {
+                unit = factor;
+            }
             if (unit == null)
             {
                 prefix = GetPrefix(expression);
