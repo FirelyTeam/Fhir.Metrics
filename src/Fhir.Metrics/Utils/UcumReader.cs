@@ -73,7 +73,10 @@ namespace Fhir.Metrics
                 string symbol = n.SelectSingleNode("@Code").ToString();
                 //if (classification != "dimless")
                 {
-                    system.AddUnit(name, symbol);
+                    Unit unit = system.AddUnit(name, symbol);
+                    unit.IsMetric = n.GetAttribute("isMetric", "") == "yes";
+                    unit.IsArbitrary = n.GetAttribute("isArbitrary", "") == "yes";
+                    unit.IsSpecial = n.GetAttribute("isSpecial", "") == "yes";
                 }
             }
         }
@@ -98,6 +101,17 @@ namespace Fhir.Metrics
             return method;
         }
         
+        // Applies the numbers in the formula as BuildConversion does, but without rounding a division
+        private static Rational ExactFactor(string formula, Exponential number)
+        {
+            Rational factor = Rational.From(number);
+            foreach (Unary u in Parser.ToUnaryTokens(formula).Numerics())
+            {
+                factor *= Rational.Pow(Rational.From(u.Numeric()), u.Exponent);
+            }
+            return factor;
+        }
+
         public Exponential FactorFromFormula(string formula)
         {
             Exponential f = Exponential.One;
@@ -116,7 +130,8 @@ namespace Fhir.Metrics
             if ( (metricfrom != null) && (metricto != null) )
             {
                 ConversionMethod method = BuildConversion(formula, number);
-                system.Conversions.Add(metricfrom, metricto, method);
+                Conversion conversion = system.Conversions.Add(metricfrom, metricto, method);
+                conversion.Factor = ExactFactor(formula, number);
             }
 
         }

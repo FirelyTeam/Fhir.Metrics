@@ -21,6 +21,11 @@ namespace Fhir.Metrics
             public Unit Unit;
             public int Exponent;
 
+            /// <summary>
+            /// The annotation written on the unit, with its braces, or null. It has no meaning for the dimension or the value.
+            /// </summary>
+            internal string Annotation;
+
             public string Symbols
             {
                 get
@@ -90,6 +95,17 @@ namespace Fhir.Metrics
                 get
                 {
                     return Exponent == 0; 
+                }
+            }
+
+            /// <summary>
+            /// Returns true if the axis is the unity ("1"), which has no dimension whatever its exponent is
+            /// </summary>
+            public bool IsUnity
+            {
+                get
+                {
+                    return ReferenceEquals(Unit, Metrics.Unity);
                 }
             }
 
@@ -180,11 +196,27 @@ namespace Fhir.Metrics
             this.Axes.AddRange(axes);
         }
 
+        /// <summary>
+        /// The UCUM expression of the metric. The unity has no dimension, so it is left out beside other units ("s-1", not "1.s-1"),
+        /// and a metric without any dimension is written as the unity "1", however it came about ("1", "%", "m/m").
+        /// </summary>
         public string Symbols
         {
             get
             {
-                return string.Join(".", Axes.Select(c => c.Symbols));
+                var symbols = Axes.Where(a => !a.IsUnity).Select(c => c.Symbols).ToList();
+                return symbols.Count == 0 ? Metrics.Unity.Symbol : string.Join(".", symbols);
+            }
+        }
+
+        /// <summary>
+        /// Returns true if the metric has no dimension: it has no axes, or only the unity and axes that cancel each other out.
+        /// </summary>
+        public bool IsDimless
+        {
+            get
+            {
+                return this.Reduced().Axes.Count == 0;
             }
         }
 
@@ -287,7 +319,7 @@ namespace Fhir.Metrics
      
         public override string ToString()
         {
-            return Symbols ?? "(dimensionless)";
+            return Symbols;
         }
 
         public override bool Equals(object obj)
@@ -318,7 +350,8 @@ namespace Fhir.Metrics
 
         private void clearVoids()
         {
-            this.Axes.RemoveAll(a => a.IsVoid);
+            // The unity has no dimension, so "1", "1.1" and "m/m" all reduce to a metric without axes
+            this.Axes.RemoveAll(a => a.IsVoid || a.IsUnity);
         }
 
         private void sort()

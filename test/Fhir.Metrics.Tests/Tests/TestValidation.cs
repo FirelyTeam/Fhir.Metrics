@@ -24,7 +24,8 @@ namespace Fhir.Metrics.Tests
             Quantity output = system.Canonical(input);
             
             string s = output.LeftSearchableString();
-            Assert.Equal("E21x2.5832", s);
+            // A mole is a number of particles, so it has no dimension: the unit part of the string is the unity
+            Assert.Equal("1E21x2.5832", s);
         }
     }
 

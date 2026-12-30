@@ -18,7 +18,7 @@ namespace Fhir.Metrics
         public int Exponent;
         public decimal Error;
 
-        private static readonly string REGEX = @"^(-?\d+(\.\d+)?)(e([+-]?\d+))?$";
+        private static readonly string REGEX = @"^(-?\d+(\.\d+)?)([eE]([+-]?\d+))?$";
         private static readonly IFormatProvider FORMAT = new CultureInfo("en-US");
 
         public Exponential(decimal value, int exponent, decimal error)
@@ -190,7 +190,7 @@ namespace Fhir.Metrics
         {
             Exponential result;
             result.Significand = a.Significand * b.Significand;
-            result.Exponent = a.Exponent + b.Exponent;
+            result.Exponent = checked(a.Exponent + b.Exponent); // Power() can get here with very large exponents
 
             result.Error = factorError(result.Significand, a, b);
 
@@ -208,7 +208,7 @@ namespace Fhir.Metrics
         {
             Exponential result;
             result.Significand = a.Significand / b.Significand;
-            result.Exponent = a.Exponent - b.Exponent;
+            result.Exponent = checked(a.Exponent - b.Exponent);
             if (a.Significand == 0)
             {
                 result.Error = a.Error / b.Significand;
@@ -221,6 +221,50 @@ namespace Fhir.Metrics
 
             result.Normalize();
             return result;
+        }
+
+        /// <summary>
+        /// Compares the values of two exponentials. The error margins take no part in it.
+        /// </summary>
+        /// <returns>-1 if <paramref name="a"/> is less than <paramref name="b"/>, 0 if they are equal, 1 if it is greater</returns>
+        public static int Compare(Exponential a, Exponential b)
+        {
+            a.Normalize();
+            b.Normalize();
+
+            int signA = Math.Sign(a.Significand);
+            int signB = Math.Sign(b.Significand);
+            if (signA != signB || signA == 0)
+                return signA.CompareTo(signB);
+
+            // Both are normalized and have the same sign, so the larger exponent has the larger magnitude.
+            int magnitude = a.Exponent != b.Exponent
+                ? a.Exponent.CompareTo(b.Exponent)
+                : Math.Abs(a.Significand).CompareTo(Math.Abs(b.Significand));
+            return signA * magnitude;
+        }
+
+        /// <summary>
+        /// Compares the values of two exponentials, and takes two values as equal when they differ by at most
+        /// one part in 10 to the power of <paramref name="significantDigits"/>. The error margins take no part in it.
+        /// </summary>
+        /// <returns>-1 if <paramref name="a"/> is less than <paramref name="b"/>, 0 if they are equal, 1 if it is greater</returns>
+        public static int Compare(Exponential a, Exponential b, int significantDigits)
+        {
+            int order = Compare(a, b);
+            if (order == 0 || a.Significand == 0 || b.Significand == 0)
+                return order;
+
+            a.Normalize();
+            b.Normalize();
+            if (Math.Sign(a.Significand) != Math.Sign(b.Significand) || Math.Abs(a.Exponent - b.Exponent) > 1)
+                return order;
+
+            // Both are normalized, so a significand moved up by one exponent stays far inside the range of a decimal.
+            decimal left = Math.Abs(a.Exponent > b.Exponent ? a.Significand * 10 : a.Significand);
+            decimal right = Math.Abs(b.Exponent > a.Exponent ? b.Significand * 10 : b.Significand);
+            decimal tolerance = Shift(Math.Max(left, right), -significantDigits);
+            return Math.Abs(left - right) <= tolerance ? 0 : order;
         }
 
         public static Exponential operator +(Exponential a, Exponential b)
@@ -410,13 +454,22 @@ namespace Fhir.Metrics
 
         }
 
+        /// <summary>
+        /// Raises a value to an integer power.
+        /// </summary>
+        /// <remarks>This multiplies decimals, as calculating with doubles would leave noise after about 15 digits.</remarks>
         public static Exponential Power(Exponential value, int power)
         {
-            double f = Math.Pow(value.ValueToFloat(), power);
-            double e = (value.Error != 0) ? Math.Pow(value.ErrorToFloat(), power) : 0;
+            Exponential result = One;
 
-            return new Exponential((decimal)f, 0, (decimal)e);
+            // By squaring, since a unit with a very large exponent can come from user input.
+            for (long n = Math.Abs((long)power); n > 0; n /= 2)
+            {
+                if (n % 2 == 1) result = Multiply(result, value);
+                if (n > 1) value = Multiply(value, value);
+            }
 
+            return power < 0 ? Divide(One, result) : result;
         }
 
         /// <summary>

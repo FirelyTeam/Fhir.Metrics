@@ -14,6 +14,12 @@ namespace Fhir.Metrics
     {
         public Metric From;
         public Metric To;
+
+        /// <summary>
+        /// How many of the target one of the source is, or null when only the conversion method knows that
+        /// </summary>
+        internal Rational? Factor;
+
         ConversionMethod method;
 
         public Conversion(Metric from, Metric to, ConversionMethod method)

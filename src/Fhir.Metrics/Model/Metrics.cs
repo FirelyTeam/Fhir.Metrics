@@ -39,6 +39,10 @@ namespace Fhir.Metrics
 
             
             unit = FindUnit(expression);
+            if (unit == null && FactorUnit.TryParse(expression, out FactorUnit factor))
+            {
+                unit = factor;
+            }
             if (unit == null)
             {
                 prefix = GetPrefix(expression);
@@ -49,7 +53,7 @@ namespace Fhir.Metrics
                 string s = expression.Remove(0, count);
                 unit = FindUnit(s);
                 
-                if (unit == null)
+                if (unit == null || !unit.IsMetric)
                     throw new ArgumentException(string.Format("Unknown Unit or prefix in expression '{0}'", expression));
             }
             Metric.Axis component = (unit != null) ? new Metric.Axis(prefix, unit, exponent) : null;
@@ -69,6 +73,7 @@ namespace Fhir.Metrics
             foreach (Unary u in tokens)
             {
                 Metric.Axis component = ParseAxis(u.Expression, u.Exponent);
+                component.Annotation = u.Annotation;
                 components.Add(component);
             }
             return new Metric(components);

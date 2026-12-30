@@ -222,5 +222,73 @@ namespace UnitsSystemTests
             s = value.ToString();
             Assert.Equal("[4.0±0.004]e0", s);
         }
+
+        [Fact]
+        public void PowerThatIsTooLargeThrows()
+        {
+            Assert.Throws<System.OverflowException>(() => Exponential.Power(Exponential.Exact("1e24"), 999999999));
+        }
+
+        [Theory]
+        [InlineData("1.2", 0, "1")]
+        [InlineData("1.2", 1, "1.2")]
+        [InlineData("1.2", 2, "1.44")]
+        [InlineData("60", -1, "0.0166666666666666666666666667")]
+        [InlineData("-2", 3, "-8")]
+        [InlineData("3", 13, "1594323")]
+        [InlineData("1", int.MinValue, "1")]
+        [InlineData("1e-9", 3, "0.000000000000000000000000001")]
+        public void PowerIsExact(string value, int power, string expected)
+        {
+            var result = Exponential.Power(Exponential.Exact(value), power);
+
+            Assert.Equal(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), result.ToDecimal());
+            Assert.Equal(0, result.Error);
+        }
+
+        [Theory]
+        [InlineData("1", "1.000", 0)]
+        [InlineData("1e3", "1000", 0)]
+        [InlineData("0", "0.00", 0)]
+        [InlineData("0", "1e-30", -1)]
+        [InlineData("0", "-1e-30", 1)]
+        [InlineData("9", "10", -1)]
+        [InlineData("2.5e3", "2.4e3", 1)]
+        [InlineData("2e-9", "1e-8", -1)]
+        [InlineData("-5", "-1", -1)]
+        [InlineData("-1e3", "-1e2", -1)]
+        [InlineData("-1", "1e-9", -1)]
+        [InlineData("1e-9", "-1e9", 1)]
+        public void Compare_ComparesTheValues(string a, string b, int expected)
+        {
+            Assert.Equal(expected, Exponential.Compare(new Exponential(a), new Exponential(b)));
+            Assert.Equal(-expected, Exponential.Compare(new Exponential(b), new Exponential(a)));
+        }
+
+        [Fact]
+        public void Compare_IgnoresTheErrorMargin()
+        {
+            var wide = new Exponential(1.0m, 0, 0.5m);
+            var narrow = new Exponential(1.2m, 0, 0.0005m);
+
+            Assert.Equal(-1, Exponential.Compare(wide, narrow));
+        }
+
+        [Theory]
+        [InlineData("1.0000000000000002", "1", 0)]
+        [InlineData("9.9999999999999998e-1", "1", 0)]
+        [InlineData("-9.9999999999999998e2", "-1e3", 0)]
+        [InlineData("6.6666666666666693e-9", "6.6666666666666699e-9", 0)]
+        [InlineData("1.000000001", "1", 1)]
+        [InlineData("9.99999999e-1", "1", -1)]
+        [InlineData("-1.000000001", "-1", -1)]
+        [InlineData("1e-20", "0", 1)]
+        [InlineData("1e-20", "-1e-20", 1)]
+        [InlineData("1e-9", "2e-9", -1)]
+        public void Compare_WithSignificantDigits_TakesValuesThatAgreeThatFarAsEqual(string a, string b, int expected)
+        {
+            Assert.Equal(expected, Exponential.Compare(Exponential.Exact(a), Exponential.Exact(b), 12));
+            Assert.Equal(-expected, Exponential.Compare(Exponential.Exact(b), Exponential.Exact(a), 12));
+        }
     }
 }

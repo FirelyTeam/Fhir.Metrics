@@ -76,6 +76,8 @@ public class MetricServiceExtensionsTests
 
     [Theory]
     [InlineData(nameof(MetricServiceExtensions.TryDivide))]
+    [InlineData(nameof(MetricServiceExtensions.TryTruncatedDivide))]
+    [InlineData(nameof(MetricServiceExtensions.TryModulo))]
     [InlineData(nameof(MetricServiceExtensions.TryMultiply))]
     [InlineData(nameof(MetricServiceExtensions.TryConvertTo))]
     [InlineData(nameof(MetricServiceExtensions.TrySubtract))]
@@ -93,6 +95,8 @@ public class MetricServiceExtensionsTests
 
     [Theory]
     [InlineData(nameof(MetricServiceExtensions.TryDivide))]
+    [InlineData(nameof(MetricServiceExtensions.TryTruncatedDivide))]
+    [InlineData(nameof(MetricServiceExtensions.TryModulo))]
     [InlineData(nameof(MetricServiceExtensions.TryMultiply))]
     [InlineData(nameof(MetricServiceExtensions.TryConvertTo))]
     [InlineData(nameof(MetricServiceExtensions.TrySubtract))]
@@ -109,6 +113,8 @@ public class MetricServiceExtensionsTests
     private static Operation GetOperation(string name) => name switch
     {
         nameof(MetricServiceExtensions.TryDivide) => (service, quantity) => service.TryDivide(quantity, quantity, out var result) ? result : null,
+        nameof(MetricServiceExtensions.TryTruncatedDivide) => (service, quantity) => service.TryTruncatedDivide(quantity, quantity, out var result) ? result : null,
+        nameof(MetricServiceExtensions.TryModulo) => (service, quantity) => service.TryModulo(quantity, quantity, out var result) ? result : null,
         nameof(MetricServiceExtensions.TryMultiply) => (service, quantity) => service.TryMultiply(quantity, quantity, out var result) ? result : null,
         nameof(MetricServiceExtensions.TryConvertTo) => (service, quantity) => service.TryConvertTo(quantity, "g", out var result) ? result : null,
         nameof(MetricServiceExtensions.TrySubtract) => (service, quantity) => service.TrySubtract(quantity, quantity, out var result) ? result : null,
@@ -128,6 +134,22 @@ public class MetricServiceExtensionsTests
 
         public bool TryDivide((string value, string unit, string? codesystem) quantity1, (string value, string unit, string? codesystem) quantity2, [NotNullWhen(true)] out (string value, string unit, string? codesystem)? result)
             => TryAnswer(out result);
+
+        public bool TryTruncatedDivide((string value, string unit, string? codesystem) quantity1, (string value, string unit, string? codesystem) quantity2, [NotNullWhen(true)] out (string value, string unit, string? codesystem)? result)
+            => TryAnswer(out result);
+
+        public bool TryModulo((string value, string unit, string? codesystem) quantity1, (string value, string unit, string? codesystem) quantity2, [NotNullWhen(true)] out (string value, string unit, string? codesystem)? result)
+            => TryAnswer(out result);
+
+        public bool IsValidUnit([NotNullWhen(true)] string? unit) => unit is not null && value is not null;
+
+        public bool AreCommensurable(string? unit1, string? unit2) => value is not null;
+
+        public bool TryGetHashCode((string value, string unit, string? codesystem) quantity, [NotNullWhen(true)] out int? hashCode)
+        {
+            hashCode = value is null ? null : 0;
+            return hashCode is not null;
+        }
 
         public bool TryMultiply((string value, string unit, string? codesystem) quantity1, (string value, string unit, string? codesystem) quantity2, [NotNullWhen(true)] out (string value, string unit, string? codesystem)? result)
             => TryAnswer(out result);

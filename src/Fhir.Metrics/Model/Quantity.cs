@@ -63,7 +63,7 @@ namespace Fhir.Metrics
         {
             get
             {
-                return Metric.Axes.Count == 0;
+                return Metric.IsDimless;
             }
         }
         
