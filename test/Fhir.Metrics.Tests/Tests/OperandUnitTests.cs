@@ -314,6 +314,24 @@ public class OperandUnitTests
     }
 
     [Theory]
+    [InlineData("1E3", "1e3")]
+    [InlineData("2.5E+03", "2.5e+03")]
+    [InlineData("-2.50E-2", "-2.50e-2")]
+    public void UppercaseExponent_IsReadLikeALowercaseOne(string uppercase, string lowercase)
+    {
+        _service.TryCompare((uppercase, "m", Ucum), (lowercase, "m", Ucum), out var comparison).Should().BeTrue();
+        comparison.Should().Be(0);
+
+        _service.TryMultiply((uppercase, "m", Ucum), ("2", "1", Ucum), out var product).Should().BeTrue();
+        _service.TryMultiply((lowercase, "m", Ucum), ("2", "1", Ucum), out var expectedProduct).Should().BeTrue();
+        product.Should().Be(expectedProduct);
+
+        _service.TryCanonicalize((uppercase, "km", Ucum), out var canonical).Should().BeTrue();
+        _service.TryCanonicalize((lowercase, "km", Ucum), out var expectedCanonical).Should().BeTrue();
+        canonical.Should().Be(expectedCanonical);
+    }
+
+    [Theory]
     [InlineData("m")]
     [InlineData("{cells}")]
     [InlineData("/{hpf}")]

@@ -25,7 +25,7 @@ namespace Fhir.Metrics
         private const int MaxDigits = 5000;
 
         private static readonly BigInteger MaxDecimal = new BigInteger(decimal.MaxValue);
-        private static readonly Regex NumberPattern = new Regex(@"^(-?[0-9]+)(\.([0-9]+))?(e([+-]?[0-9]+))?\z", RegexOptions.Compiled);
+        private static readonly Regex NumberPattern = new Regex(@"^(-?[0-9]+)(\.([0-9]+))?([eE]([+-]?[0-9]+))?\z", RegexOptions.Compiled);
 
         public static readonly Rational One = new Rational(BigInteger.One, BigInteger.One);
 
