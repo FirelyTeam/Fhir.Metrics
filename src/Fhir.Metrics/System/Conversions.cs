@@ -72,7 +72,7 @@ namespace Fhir.Metrics
                     continue;
                 }
 
-                Conversion conversion = Find(axis.Unit);
+                Conversion conversion = FindDefinition(axis.Unit);
                 if (conversion != null)
                 {
                     Quantity part = conversion.Convert(1);
@@ -95,7 +95,24 @@ namespace Fhir.Metrics
         }
 
         /// <summary>
-        /// Converts a Quantity to it's canonical form in base units without prefixes
+        /// The conversion of a unit to the units that define it, or null when the unit is not expressed in other units.
+        /// </summary>
+        /// <remarks>
+        /// UCUM defines an arbitrary unit, such as [arb'U], as the unity, but it is not commensurable with any other unit.
+        /// So it has no definition here, except when it is another name of an arbitrary unit: [IU] is [iU].
+        /// </remarks>
+        private Conversion FindDefinition(Unit unit)
+        {
+            Conversion conversion = Find(unit);
+            if (conversion != null && unit.IsArbitrary && !conversion.To.Axes.Any(a => a.Unit.IsArbitrary))
+                return null;
+
+            return conversion;
+        }
+
+        /// <summary>
+        /// Converts a Quantity to it's canonical form without prefixes, in base units and in arbitrary units, such as [iU],
+        /// which no base unit expresses
         /// </summary>
         public Quantity Canonical(Quantity quantity)
         {
@@ -108,7 +125,7 @@ namespace Fhir.Metrics
             }
             while (canonicalized);
 
-            if (!output.IsInBaseUnits())
+            if (!output.Metric.Axes.All(a => a.Unit.IsBase || a.Unit.IsArbitrary))
                 throw new InvalidCastException("Quantity could not be converted to base units");
 
             output.Metric = output.Metric.Reduced();

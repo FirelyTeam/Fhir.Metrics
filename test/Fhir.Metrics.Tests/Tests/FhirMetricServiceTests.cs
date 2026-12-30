@@ -378,7 +378,6 @@ public class FhirMetricServiceTests
     [InlineData("1", "%", "0.01")]
     [InlineData("1", "[ppth]", "0.001")]
     [InlineData("1", "10*3", "1000")]
-    [InlineData("1", "[IU]", "1")]
     [InlineData("1", "m/m", "1")]
     [InlineData("1", "1/1", "1")]
     [InlineData("1", "1.1", "1")]

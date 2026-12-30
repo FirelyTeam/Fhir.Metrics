@@ -18,7 +18,8 @@ namespace Fhir.Metrics;
 public interface IMetricService
 {
     /// <summary>
-    /// Tries to convert a given quantity to its canonical form.
+    /// Tries to convert a given quantity to its canonical form: in base units without a prefix. An arbitrary unit, such as [IU], stays in the canonical unit,
+    /// as no base unit expresses it: 1 '[IU]/L' is 1000 '[iU].m-3'.
     /// </summary>
     /// <param name="quantity">the quantity to convert</param>
     /// <param name="canonical">the canonicalized quantity, or null if the operation failed</param>

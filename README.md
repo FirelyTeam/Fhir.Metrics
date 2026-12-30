@@ -27,7 +27,7 @@ FhirMetricService.Instance.Value.TryDivide(("90", "mg/dL", ucum), ("5", "mmol/L"
 | `TryModulo`, `TryAdd`, `TrySubtract` | In the smaller of the two units: `1 'm' + 1 'cm'` = `101 'cm'` |
 | `TryConvertTo` | In the unit that is asked for |
 | `TryCompare`, `TryGetHashCode` | By the exact value, in whatever units: `1 'a'` equals `12 'mo'` |
-| `TryCanonicalize` | In base units without a prefix |
+| `TryCanonicalize` | In base units without a prefix. An arbitrary unit stays: `1 '[IU]/L'` is `1000 '[iU].m-3'` |
 | `IsValidUnit`, `AreCommensurable` | Whether a unit is valid UCUM, and whether two units have the same dimension |
 
 An operation returns false for a unit that is not valid, for units that are not commensurable where they must be, for a divisor of zero and for a result

@@ -435,7 +435,7 @@ public class OperandUnitTests
     public void EveryUnitThatHasACanonicalForm_HasTheSameSizeInAConversion()
     {
         SystemOfUnits system = UCUM.Load();
-        var units = system.Metrics.Units.Where(u => !u.IsSpecial && !u.IsArbitrary).Select(u => u.Symbol).ToList();
+        var units = system.Metrics.Units.Where(u => !u.IsSpecial).Select(u => u.Symbol).ToList();
         units.Should().HaveCountGreaterThan(200);
 
         foreach (string unit in units)
