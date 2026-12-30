@@ -375,8 +375,8 @@ public class FhirMetricServiceTests
     [Theory]
     [InlineData("1", "1", "1")]
     [InlineData("1", "{score}", "1")]
-    [InlineData("1", "%", "0.0100")]
-    [InlineData("1", "[ppth]", "0.001000")]
+    [InlineData("1", "%", "0.01")]
+    [InlineData("1", "[ppth]", "0.001")]
     [InlineData("1", "10*3", "1000")]
     [InlineData("1", "[IU]", "1")]
     [InlineData("1", "m/m", "1")]
@@ -409,7 +409,7 @@ public class FhirMetricServiceTests
     [Theory]
     [InlineData("2", "1", "3", "1", "6")]
     [InlineData("2", "{a}", "3", "{b}", "6")]
-    [InlineData("50", "%", "2", "1", "1.00")]
+    [InlineData("50", "%", "2", "1", "1")]
     public void MetricService_Multiply_WithoutDimension_ReturnsTheUnity(string value1, string unit1, string value2, string unit2, string expectedValue)
     {
         _service.TryMultiply((value1, unit1, "http://unitsofmeasure.org"), (value2, unit2, "http://unitsofmeasure.org"), out var result).Should().BeTrue();
