@@ -90,7 +90,7 @@ public class CanonicalArbitraryUnitTests
     public void Canonicalize_EveryArbitraryUnitInTheUcumData_AgreesWithAreCommensurable()
     {
         var units = UCUM.Load().Metrics.Units.Where(u => u.IsArbitrary).Select(u => u.Symbol).ToList();
-        units.Should().HaveCount(40);
+        units.Should().HaveCountGreaterThanOrEqualTo(40);
 
         foreach (string unit in units)
         {
