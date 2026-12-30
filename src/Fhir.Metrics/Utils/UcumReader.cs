@@ -31,15 +31,22 @@ namespace Fhir.Metrics
         public UcumReader(Stream stream)
         {
             document = XDocument.Load(stream);
-            document.CreateNavigator();
+
+            // Up to UCUM 1.9 only the root element of the essence file was in the UCUM namespace
+            // (its children carried xmlns=""); later versions put every element in it.
+            // Reading by local name accepts both layouts.
+            foreach (XElement element in document.Descendants())
+            {
+                element.Name = element.Name.LocalName;
+            }
+
             navigator = document.CreateNavigator();
             ns = new XmlNamespaceManager(navigator.NameTable);
-            ns.AddNamespace("u", "http://unitsofmeasure.org/ucum-essence");
         }
 
         private void ReadPrefixes(SystemOfUnits system)
         {
-            foreach(XPathNavigator n in navigator.Select("u:root/prefix", ns))
+            foreach(XPathNavigator n in navigator.Select("root/prefix", ns))
             {
                 string name = n.SelectSingleNode("name").ToString();
                 string s = n.SelectSingleNode("value/@value").ToString();
@@ -53,7 +60,7 @@ namespace Fhir.Metrics
 
         private void ReadBaseUnits(SystemOfUnits system)
         {
-            foreach (XPathNavigator n in navigator.Select("u:root/base-unit", ns))
+            foreach (XPathNavigator n in navigator.Select("root/base-unit", ns))
             {
                 string name = n.SelectSingleNode("name").ToString();
                 string dimension = n.SelectSingleNode("property").ToString();
@@ -65,7 +72,7 @@ namespace Fhir.Metrics
       
         private void ReadUnits(SystemOfUnits system)
         {
-            foreach (XPathNavigator n in navigator.Select("u:root/unit", ns))
+            foreach (XPathNavigator n in navigator.Select("root/unit", ns))
             {
                 string name = n.SelectSingleNode("name").ToString();
                 string classification = n.SelectSingleNode("@class", ns).ToString();
@@ -123,15 +130,18 @@ namespace Fhir.Metrics
 
         public void ReadConversions(SystemOfUnits system)
         {
-            foreach (XPathNavigator n in navigator.Select("u:root/unit", ns))
+            foreach (XPathNavigator n in navigator.Select("root/unit", ns))
             {
                 string from = n.SelectSingleNode("@Code").ToString();
                 string formula = n.SelectSingleNode("value/@Unit").ToString();
                 try
                 {
                     string value = n.SelectSingleNode("value/@value").ToString();
-                    if (value.Length > 16)
-                        value = value.Substring(0, 16);
+                    // Keeps 16 characters of the number ([pi] has 66), but never cuts into the exponent
+                    int exponentAt = value.IndexOfAny(new[] { 'e', 'E' });
+                    string mantissa = exponentAt < 0 ? value : value.Substring(0, exponentAt);
+                    if (mantissa.Length > 16)
+                        value = mantissa.Substring(0, 16) + (exponentAt < 0 ? "" : value.Substring(exponentAt));
                     Exponential number = Exponential.Exact(value);
                     AddConversion(system, from, formula, number);
                 }
