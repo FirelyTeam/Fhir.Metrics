@@ -21,6 +21,11 @@ namespace Fhir.Metrics
             public Unit Unit;
             public int Exponent;
 
+            /// <summary>
+            /// The annotation written on the unit, with its braces, or null. It has no meaning for the dimension or the value.
+            /// </summary>
+            internal string Annotation;
+
             public string Symbols
             {
                 get

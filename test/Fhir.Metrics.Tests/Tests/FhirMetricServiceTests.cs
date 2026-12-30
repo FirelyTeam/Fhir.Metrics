@@ -39,10 +39,10 @@ public class FhirMetricServiceTests
     [Theory]
     [InlineData("1", "m", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "1", "1", "http://unitsofmeasure.org")]
     [InlineData("1", "m2", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org")]
-    [InlineData("1", "[in_i]", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "0.0254", "1", "http://unitsofmeasure.org")]
+    [InlineData("1", "[in_i]", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "1", "[in_i]/m", "http://unitsofmeasure.org")]
     [InlineData("6", "m", "http://unitsofmeasure.org", "2", "m", "http://unitsofmeasure.org", "3", "1", "http://unitsofmeasure.org")]
     [InlineData("6", "1", "http://unitsofmeasure.org", "2", "1", "http://unitsofmeasure.org", "3", "1", "http://unitsofmeasure.org")]
-    [InlineData("6", "g", "http://unitsofmeasure.org", "2", "{dose}", "http://unitsofmeasure.org", "3", "g", "http://unitsofmeasure.org")]
+    [InlineData("6", "g", "http://unitsofmeasure.org", "2", "{dose}", "http://unitsofmeasure.org", "3", "g/{dose}", "http://unitsofmeasure.org")]
     public void MetricService_Divide_ShouldReturnCorrectDivision(string value1, string unit1, string codesystem1,
         string value2, string unit2, string codesystem2, string value3, string unit3, string codesystem3)
     {
@@ -71,7 +71,7 @@ public class FhirMetricServiceTests
     [Theory]
     [InlineData("1", "m", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "1", "m2", "http://unitsofmeasure.org")]
     [InlineData("1", "m2", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "1", "m3", "http://unitsofmeasure.org")]
-    [InlineData("1", "[in_i]", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "0.0254", "m2", "http://unitsofmeasure.org")]
+    [InlineData("1", "[in_i]", "http://unitsofmeasure.org", "1", "m", "http://unitsofmeasure.org", "39.370078740157480314960629921", "[in_i]2", "http://unitsofmeasure.org")]
     [InlineData("1000", "m", "http://unitsofmeasure.org", "1", "km", "http://unitsofmeasure.org", "1000000", "m2", "http://unitsofmeasure.org")]
     public void MetricService_Multiply_ShouldReturnCorrectMultiplication(string value1, string unit1, string codesystem1,
         string value2, string unit2, string codesystem2, string value3, string unit3, string codesystem3)
@@ -358,18 +358,18 @@ public class FhirMetricServiceTests
     }
 
     [Theory]
-    [InlineData("1", "N", "1", "kg.m/s2", "2000")]
-    [InlineData("1", "J", "1", "N.m", "2000")]
-    [InlineData("1", "Hz", "1", "/s", "2")]
-    [InlineData("1", "mL", "1", "cm3", "2E-6")]
-    public void MetricService_Add_SameDimensionWrittenDifferently_ReturnsSum(string value1, string unit1, string value2, string unit2, string expectedCanonicalValue)
+    [InlineData("1", "N", "1", "kg.m/s2", "2", "N")]
+    [InlineData("1", "J", "1", "N.m", "2", "J")]
+    [InlineData("1", "Hz", "1", "/s", "2", "Hz")]
+    [InlineData("1", "mL", "1", "cm3", "2", "mL")]
+    public void MetricService_Add_SameDimensionWrittenDifferently_ReturnsSum(string value1, string unit1, string value2, string unit2, string expectedValue, string expectedUnit)
     {
         var quantity1 = (value1, unit1, "http://unitsofmeasure.org");
         var quantity2 = (value2, unit2, "http://unitsofmeasure.org");
 
         _service.TryAdd(quantity1, quantity2, out var result).Should().BeTrue();
-        decimal.Parse(result!.Value.value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture)
-            .Should().BeApproximately(decimal.Parse(expectedCanonicalValue, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture), 0.000001m);
+        result!.Value.value.Should().Be(expectedValue);
+        result.Value.unit.Should().Be(expectedUnit);
     }
 
     [Theory]
@@ -408,8 +408,8 @@ public class FhirMetricServiceTests
 
     [Theory]
     [InlineData("2", "1", "3", "1", "6")]
-    [InlineData("2", "{a}", "3", "{b}", "6")]
-    [InlineData("50", "%", "2", "1", "1")]
+    [InlineData("2", "/min", "3", "min", "6")]
+    [InlineData("2", "%", "3", "/%", "6")]
     public void MetricService_Multiply_WithoutDimension_ReturnsTheUnity(string value1, string unit1, string value2, string unit2, string expectedValue)
     {
         _service.TryMultiply((value1, unit1, "http://unitsofmeasure.org"), (value2, unit2, "http://unitsofmeasure.org"), out var result).Should().BeTrue();
@@ -419,18 +419,18 @@ public class FhirMetricServiceTests
     }
 
     [Theory]
-    [InlineData("1", "1", "50", "%", "1.50")]
-    [InlineData("1", "{score}", "1", "[ppth]", "1.001")]
-    [InlineData("60", "{beats}/min", "60", "/min", "2")]
-    [InlineData("1", "mg/{dose}", "1", "mg", "0.002")]
-    public void MetricService_Add_DimensionlessWrittenDifferently_ReturnsSum(string value1, string unit1, string value2, string unit2, string expectedCanonicalValue)
+    [InlineData("1", "1", "50", "%", "150", "%")]
+    [InlineData("1", "{score}", "1", "[ppth]", "1001", "[ppth]")]
+    [InlineData("60", "{beats}/min", "60", "/min", "120", "{beats}/min")]
+    [InlineData("1", "mg/{dose}", "1", "mg", "2", "mg/{dose}")]
+    public void MetricService_Add_DimensionlessWrittenDifferently_ReturnsSum(string value1, string unit1, string value2, string unit2, string expectedValue, string expectedUnit)
     {
         var quantity1 = (value1, unit1, "http://unitsofmeasure.org");
         var quantity2 = (value2, unit2, "http://unitsofmeasure.org");
 
         _service.TryAdd(quantity1, quantity2, out var result).Should().BeTrue();
-        decimal.Parse(result!.Value.value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture)
-            .Should().BeApproximately(decimal.Parse(expectedCanonicalValue, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture), 0.000001m);
+        result!.Value.value.Should().Be(expectedValue);
+        result.Value.unit.Should().Be(expectedUnit);
     }
 
     [Theory]

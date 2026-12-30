@@ -7,8 +7,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Fhir.Metrics
@@ -17,11 +17,13 @@ namespace Fhir.Metrics
     {
         public int Exponent;
         public string Expression;
+        internal string Annotation; // with its braces, or null
         
         public Unary(int exponent, string expression)
         {
             this.Exponent = exponent;
             this.Expression = expression;
+            this.Annotation = null;
         }
         
         public override string ToString()
@@ -52,47 +54,53 @@ namespace Fhir.Metrics
     {
 
         public readonly static Regex TokenPattern = new Regex(@"(((?<m>[\.\/])?(?<m>[^\.\/]+))*)?", RegexOptions.Compiled);
-        public readonly static Regex ValidAnnotationsPattern = new Regex(@"{[^{}]+}(?=$|\/|\.|\))", RegexOptions.Compiled);
-        public readonly static Regex InvalidAnnotationsPattern = new Regex(@"{[^{}]+}", RegexOptions.Compiled); // Matches any annotation that is not followed by a operator or marks the end of a unit symbol
         public readonly static Regex ContainsWhitespace = new Regex(@"\s", RegexOptions.Compiled);
+        private readonly static Regex ExponentPattern = new Regex(@"[\+\-]?[0-9]+$", RegexOptions.Compiled);
 
+        /// <summary>
+        /// Splits an expression into its operators, parentheses and components. Annotations are left out; a component
+        /// that is only an annotation is the unity.
+        /// </summary>
         public static List<string> Tokenize(string expression)
         {
-            if (ContainsWhitespace.IsMatch(expression))
-                throw new ArgumentException($"Metric expression \"{expression}\" contains whitespace");
-
-            var annotationMatches = ValidAnnotationsPattern.Matches(expression);
-            if (annotationMatches.Count > 0)
-                expression = CanonicalizeAnnotations(annotationMatches, expression);
-
-            if (InvalidAnnotationsPattern.IsMatch(expression))
-                throw new ArgumentException($"Invalid metric expression \"{expression}\"");
-
-            return Split(expression);
+            return Split(expression).Select(token => SplitAnnotation(token, expression).component).ToList();
         }
 
         /// <summary>
         /// Splits an expression into its operators, parentheses and the texts between them. Square brackets belong to
-        /// a unit symbol, so an operator inside them, as in <c>B[10.nV]</c>, does not split.
+        /// a unit symbol and braces enclose an annotation, so an operator inside them, as in <c>B[10.nV]</c> or
+        /// <c>{1.73_m2}</c>, does not split.
         /// </summary>
         private static List<string> Split(string expression)
         {
+            if (ContainsWhitespace.IsMatch(expression))
+                throw new ArgumentException($"Metric expression \"{expression}\" contains whitespace");
+
             var tokens = new List<string>();
             int start = 0;
             bool inSquareBrackets = false;
+            bool inAnnotation = false;
 
             for (int i = 0; i < expression.Length; i++)
             {
                 char c = expression[i];
-                if (c == '[')
+                if (inAnnotation)
+                {
+                    inAnnotation = c != '}';
+                }
+                else if (inSquareBrackets)
+                {
+                    inSquareBrackets = c != ']';
+                }
+                else if (c == '{')
+                {
+                    inAnnotation = true;
+                }
+                else if (c == '[')
                 {
                     inSquareBrackets = true;
                 }
-                else if (c == ']')
-                {
-                    inSquareBrackets = false;
-                }
-                else if (!inSquareBrackets && (c == '.' || c == '/' || c == '(' || c == ')'))
+                else if (c == '.' || c == '/' || c == '(' || c == ')')
                 {
                     if (i > start)
                         tokens.Add(expression.Substring(start, i - start));
@@ -107,33 +115,21 @@ namespace Fhir.Metrics
             return tokens;
         }
 
-        private static string CanonicalizeAnnotations(MatchCollection matches, string expression)
+        /// <summary>
+        /// Takes the annotation, braces included, off a token. It must be the last part of the token and have a text:
+        /// <c>mL{total}</c> and <c>{cells}</c> are valid, <c>{total}mL</c>, <c>m{a}2</c> and <c>m{}</c> are not.
+        /// </summary>
+        private static (string component, string annotation) SplitAnnotation(string token, string expression)
         {
-            var canonicalizedExpression = new StringBuilder(expression);
-            foreach(Match match in matches)
-            {
-                var offset = expression.Length - canonicalizedExpression.Length;
-                if (match.Index == 0) // Expressions starts with / contains only an annotation, e.g. "{rbc} or {reads}/{base}"
-                {
-                    replaceWithUnitySymbol(match.Index, match.Length); // No need to account for offset, this case is only executed for the first iteration
-                }
-                else if (expression[match.Index - 1].Equals('/') || expression[match.Index - 1].Equals('.') || expression[match.Index - 1].Equals('(')) // Annotation is part of a multiplication or division, e.g. "/{count}" or "10*3.{RBC}", or starts a nested term, e.g. "/({count}.h)"
-                {
-                    replaceWithUnitySymbol(match.Index - offset, match.Length);
-                }
-                else // e.g. // Annotation is directly combined with another unit, e.g. "ml{total}"
-                {
-                    canonicalizedExpression = canonicalizedExpression.Remove(match.Index - offset, match.Length);
-                }
-            }
+            int start = token.IndexOf('{');
+            if (start < 0)
+                return (token, null);
 
-            void replaceWithUnitySymbol(int index, int length)
-            {
-                canonicalizedExpression = canonicalizedExpression.Remove(index, length);
-                canonicalizedExpression = canonicalizedExpression.Insert(index, Metrics.Unity.Symbol);
-            }
+            if (token.IndexOf('}') != token.Length - 1 || token.LastIndexOf('{') != start || start == token.Length - 2)
+                throw new ArgumentException($"Invalid metric expression \"{expression}\"");
 
-            return canonicalizedExpression.ToString();
+            string component = start == 0 ? Metrics.Unity.Symbol : token.Substring(0, start);
+            return (component, token.Substring(start));
         }
 
         static bool IsOperator(string token)
@@ -155,18 +151,19 @@ namespace Fhir.Metrics
         private static Unary ParseUnaryExponent(string expression)
         {
             int exponent = 1;
-            Match match = Regex.Match(expression, @"[\+\-]?\d+$");
-            string exp = match.Value;
-            
+            string exp = ExponentPattern.Match(expression).Value;
+
             if (!string.IsNullOrEmpty(exp) && exp.Length < expression.Length)
             {
-                exponent = Convert.ToInt16(match.Value);
-
-                expression = expression.Remove(expression.Length - exp.Length, exp.Length);
+                string unit = expression.Remove(expression.Length - exp.Length);
 
                 // A number cannot carry an exponent: "10+3" is neither the number 10 nor the unit "10*3".
-                if (char.IsDigit(expression[expression.Length - 1]))
-                    throw new ArgumentException($"Invalid metric expression \"{expression}{exp}\"");
+                // An exponent of zero would leave nothing of the unit.
+                if (char.IsDigit(unit[unit.Length - 1]) || !short.TryParse(exp, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out short power) || power == 0)
+                    throw new ArgumentException($"Invalid metric expression \"{expression}\"");
+
+                exponent = power;
+                expression = unit;
             }
             return new Unary(exponent, expression);
         }
@@ -228,8 +225,10 @@ namespace Fhir.Metrics
                 }
                 else
                 {
-                    Unary u = ParseUnaryExponent(token);
+                    (string component, string annotation) = SplitAnnotation(token, expression);
+                    Unary u = ParseUnaryExponent(component);
                     u.Exponent *= exponent;
+                    u.Annotation = annotation;
                     unaries.Add(u);
                 }
             }
@@ -241,7 +240,7 @@ namespace Fhir.Metrics
 
         public static IEnumerable<Unary> ToUnaryTokens(string expression)
         {
-            return ParseTokens(Tokenize(expression), expression);
+            return ParseTokens(Split(expression), expression);
         }
         
         public static IEnumerable<Unary> Numerics(this IEnumerable<Unary> tokens)

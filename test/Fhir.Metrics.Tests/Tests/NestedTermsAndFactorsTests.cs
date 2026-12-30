@@ -50,6 +50,17 @@ public class NestedTermsAndFactorsTests
     [InlineData("0.L")]
     [InlineData("L/0")]
     [InlineData("79228162514264337593543950336.L")]
+    [InlineData("")]
+    [InlineData("m0")]
+    [InlineData("m-0")]
+    [InlineData("m99999")]
+    [InlineData("m{}")]
+    [InlineData("m{a")]
+    [InlineData("m{a}2")]
+    [InlineData("m{a}{b}")]
+    [InlineData("(m){a}")]
+    [InlineData("kmin")]
+    [InlineData("k[in_i]")]
     public void Canonicalize_RejectsAnInvalidExpression(string unit)
     {
         _service.TryCanonicalize(("1", unit, Ucum), out var canonical).Should().BeFalse();
@@ -107,12 +118,9 @@ public class NestedTermsAndFactorsTests
     public void Multiply_ReadsATermInParentheses()
     {
         _service.TryMultiply(("2", "mL/(kg.h)", Ucum), ("70", "kg", Ucum), out var product).Should().BeTrue();
-        _service.TryCanonicalize(("140", "mL/h", Ucum), out var expected).Should().BeTrue();
 
-        product!.Value.unit.Should().Be(expected!.Value.unit);
-        decimal actual = decimal.Parse(product.Value.value, NumberStyles.Float, CultureInfo.InvariantCulture);
-        decimal expectedValue = decimal.Parse(expected.Value.value, NumberStyles.Float, CultureInfo.InvariantCulture);
-        actual.Should().BeApproximately(expectedValue, expectedValue * 0.000000000001m);
+        product!.Value.value.Should().Be("140");
+        product.Value.unit.Should().Be("mL/h");
     }
 
     [Fact]

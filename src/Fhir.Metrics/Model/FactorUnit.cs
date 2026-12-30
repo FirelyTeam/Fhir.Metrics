@@ -21,7 +21,10 @@ namespace Fhir.Metrics
         private FactorUnit(string digits, decimal value) : base(digits, digits, null)
         {
             _value = Exponential.Exact(value);
+            Number = value;
         }
+
+        public decimal Number { get; }
 
         /// <summary>
         /// Reads a component that consists of digits only.
